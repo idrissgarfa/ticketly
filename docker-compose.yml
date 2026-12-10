@@ -11,6 +11,18 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
 
+  # web UI for the MySQL databases: http://localhost:8090 (root / root)
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: ticketly-phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+    ports:
+      - "8090:80"
+    depends_on:
+      - mysql
+
   rabbitmq:
     image: rabbitmq:3-management
     container_name: ticketly-rabbitmq
