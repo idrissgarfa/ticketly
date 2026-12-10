@@ -1,5 +1,6 @@
 package com.app.ticketly.payment.controller;
 
+import com.app.ticketly.payment.dto.ErrorResponse;
 import com.app.ticketly.payment.entities.Payment;
 import com.app.ticketly.payment.service.IServicePayment;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -32,7 +33,7 @@ public class PaymentController {
     @PreAuthorize("hasRole('ticketly_admin')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "All payments"),
-            @ApiResponse(responseCode = "403", description = "Only an ADMIN can list payments", content = @Content)
+            @ApiResponse(responseCode = "403", description = "Only an ADMIN can list payments", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     public List<Payment> getAllPayments() {
         return servicePayment.getAllPayments();
@@ -44,13 +45,18 @@ public class PaymentController {
             @ApiResponse(responseCode = "200", description = "Payment of the booking",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = Payment.class))),
             @ApiResponse(responseCode = "404", description = "No payment yet for this booking, or not yours",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class)))
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<?> getPaymentByBookingId(@PathVariable Long bookingId, Authentication authentication) {
         Payment payment = servicePayment.getPaymentByBookingId(bookingId, authentication.getName());
         if (payment == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No payment for booking " + bookingId);
+            return error(HttpStatus.NOT_FOUND, "No payment for booking " + bookingId);
         }
         return ResponseEntity.ok(payment);
+    }
+
+    // every error of this service has the same JSON shape: {"status", "error", "message"}
+    private ResponseEntity<ErrorResponse> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(new ErrorResponse(status, message));
     }
 }

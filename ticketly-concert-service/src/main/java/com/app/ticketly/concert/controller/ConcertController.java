@@ -1,5 +1,7 @@
 package com.app.ticketly.concert.controller;
 
+import com.app.ticketly.concert.dto.ConcertRequest;
+import com.app.ticketly.concert.dto.ErrorResponse;
 import com.app.ticketly.concert.entities.Concert;
 import com.app.ticketly.concert.service.IServiceConcert;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -27,7 +29,7 @@ public class ConcertController {
     @PreAuthorize("hasAnyRole('ticketly_user','ticketly_admin')")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "List of all concerts"),
-            @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content)
+            @ApiResponse(responseCode = "401", description = "Missing or invalid JWT", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     public List<Concert> getAllConcerts() {
         return serviceConcert.getAllConcerts();
@@ -39,12 +41,12 @@ public class ConcertController {
             @ApiResponse(responseCode = "200", description = "Concert found",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = Concert.class))),
             @ApiResponse(responseCode = "404", description = "Concert not found",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class)))
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<?> getConcertById(@PathVariable Long id) {
         Concert concert = serviceConcert.getConcertById(id);
         if (concert == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Concert " + id + " not found");
+            return error(HttpStatus.NOT_FOUND, "Concert " + id + " not found");
         }
         return ResponseEntity.ok(concert);
     }
@@ -64,16 +66,16 @@ public class ConcertController {
             @ApiResponse(responseCode = "201", description = "Concert created",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = Concert.class))),
             @ApiResponse(responseCode = "400", description = "Missing field, negative price or no seats",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
-            @ApiResponse(responseCode = "403", description = "Only an ADMIN can add a concert", content = @Content)
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Only an ADMIN can add a concert",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public ResponseEntity<?> addConcert(@RequestBody Concert concert) {
-        if (concert.getTitle() == null || concert.getArtist() == null || concert.getVenue() == null
-                || concert.getConcertDate() == null || concert.getPrice() < 0 || concert.getTotalSeats() <= 0) {
-            return ResponseEntity.badRequest()
-                    .body("title, artist, venue and concertDate are required, price >= 0 and totalSeats > 0");
+    public ResponseEntity<?> addConcert(@RequestBody ConcertRequest request) {
+        if (isBlank(request.getTitle()) || isBlank(request.getArtist()) || isBlank(request.getVenue())
+                || request.getConcertDate() == null || request.getPrice() < 0 || request.getTotalSeats() <= 0) {
+            return error(HttpStatus.BAD_REQUEST, "title, artist, venue and concertDate are required, price >= 0 and totalSeats > 0");
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(serviceConcert.addConcert(concert));
+        return ResponseEntity.status(HttpStatus.CREATED).body(serviceConcert.addConcert(request));
     }
 
     // Endpoint called by ticketly-booking-service through OpenFeign (synchronous communication)
@@ -83,23 +85,23 @@ public class ConcertController {
             @ApiResponse(responseCode = "200", description = "Seats reserved, returns the updated concert",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = Concert.class))),
             @ApiResponse(responseCode = "400", description = "Quantity must be positive",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Concert not found",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Not enough seats available",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class)))
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<?> reserveSeats(@PathVariable Long id, @RequestParam int quantity) {
         if (quantity <= 0) {
-            return ResponseEntity.badRequest().body("Quantity must be positive");
+            return error(HttpStatus.BAD_REQUEST, "Quantity must be positive");
         }
         Concert concert = serviceConcert.reserveSeats(id, quantity);
         if (concert == null) {
             // nothing reserved: either the concert does not exist or it has too few seats
             if (serviceConcert.getConcertById(id) == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Concert " + id + " not found");
+                return error(HttpStatus.NOT_FOUND, "Concert " + id + " not found");
             }
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Not enough seats available");
+            return error(HttpStatus.CONFLICT, "Not enough seats available");
         }
         return ResponseEntity.ok(concert);
     }
@@ -111,18 +113,27 @@ public class ConcertController {
             @ApiResponse(responseCode = "200", description = "Seats given back, returns the updated concert",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = Concert.class))),
             @ApiResponse(responseCode = "400", description = "Quantity must be positive",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Concert not found",
-                    content = @Content(mediaType = "text/plain", schema = @Schema(implementation = String.class)))
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<?> releaseSeats(@PathVariable Long id, @RequestParam int quantity) {
         if (quantity <= 0) {
-            return ResponseEntity.badRequest().body("Quantity must be positive");
+            return error(HttpStatus.BAD_REQUEST, "Quantity must be positive");
         }
         Concert concert = serviceConcert.releaseSeats(id, quantity);
         if (concert == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Concert " + id + " not found");
+            return error(HttpStatus.NOT_FOUND, "Concert " + id + " not found");
         }
         return ResponseEntity.ok(concert);
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    // every error of this service has the same JSON shape: {"status", "error", "message"}
+    private ResponseEntity<ErrorResponse> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(new ErrorResponse(status, message));
     }
 }

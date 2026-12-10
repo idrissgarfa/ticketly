@@ -1,0 +1,23 @@
+package com.app.ticketly.concert.dto;
+
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+// Every error of this service has the same JSON shape, for example
+// {"status": 404, "error": "Not Found", "message": "..."}
+@Data
+@JsonPropertyOrder({"status", "error", "message"})
+@NoArgsConstructor
+@AllArgsConstructor
+public class ErrorResponse {
+    private int status;
+    private String error;
+    private String message;
+
+    public ErrorResponse(HttpStatus status, String message) {
+        this(status.value(), status.getReasonPhrase(), message);
+    }
+}

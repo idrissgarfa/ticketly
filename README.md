@@ -4,21 +4,7 @@ Customers book seats for concerts. Seats are reserved with a **synchronous** cal
 
 ## Architecture
 
-```
-                Client (Postman / Swagger)
-                         │  Authorization: Bearer <JWT from Keycloak>
-                  ticketly-gateway-service :8888 ──── ticketly-discovery-service :8761 (Eureka)
-           ┌─────────────┼─────────────┐     ticketly-config-service :9999
-           ▼             ▼             ▼
-   ticketly-concert-service  ticketly-booking-service  ticketly-payment-service
-       :8082            :8083            :8084
-     ticketly_concert       ticketly_booking       ticketly_payment        (MySQL :3306)
-          ▲  sync (Feign) │  ▲                │
-          └───────────────┘  │   RabbitMQ     │
-            BookingCreated ──┼───────────────►│
-            PaymentCompleted ◄────────────────┘
-   Keycloak :8180 (realm ticketly-realm)
-```
+![Ticketly architecture](docs/architecture.svg)
 
 | Service | Port | Role |
 |---|---|---|
@@ -28,13 +14,14 @@ Customers book seats for concerts. Seats are reserved with a **synchronous** cal
 | ticketly-concert-service | 8082 | Entity **Concert**: list, add (ADMIN), reserve seats |
 | ticketly-booking-service | 8083 | Entity **Booking**, **DTO pattern**, Feign client, RabbitMQ producer and consumer |
 | ticketly-payment-service | 8084 | Entity **Payment**, RabbitMQ consumer and producer |
+| ticketly-auth-service | 8086 | Public **sign up** and **sign in**: creates the user in Keycloak, returns the JWT (no database) |
 | Keycloak | 8180 | Issues the JWT (8080 is used by another app on this machine) |
 
 ## Start everything
 
 Order matters: the services read their configuration from ticketly-config-service at startup.
 
-**In IntelliJ:** open the `ticketly` folder. The root `pom.xml` lists the 6 modules, so IntelliJ imports them all, and each one appears in the Services tab.
+**In IntelliJ:** open the `ticketly` folder. The root `pom.xml` lists the 7 modules, so IntelliJ imports them all, and each one appears in the Services tab.
 
 **Port 3306 busy?** If a local MySQL (XAMPP, WAMP or a MySQL service) is running, stop it first: the Docker MySQL needs port 3306.
 
@@ -42,7 +29,7 @@ Order matters: the services read their configuration from ticketly-config-servic
 docker compose up -d
 ```
 
-Wait about 30 s for Keycloak, then start each service from IntelliJ (Services tab) or a terminal, in this order: **ticketly-discovery-service → ticketly-config-service → ticketly-concert-service → ticketly-booking-service → ticketly-payment-service → ticketly-gateway-service**.
+Wait about 30 s for Keycloak, then start each service from IntelliJ (Services tab) or a terminal, in this order: **ticketly-discovery-service → ticketly-config-service → ticketly-concert-service → ticketly-booking-service → ticketly-payment-service → ticketly-auth-service → ticketly-gateway-service**.
 
 ```bash
 cd ticketly-discovery-service && ./mvnw spring-boot:run
@@ -50,15 +37,22 @@ cd ticketly-discovery-service && ./mvnw spring-boot:run
 
 Useful pages:
 - Eureka: http://localhost:8761
-- Swagger: http://localhost:8082/swagger-ui.html, http://localhost:8083/swagger-ui.html, http://localhost:8084/swagger-ui.html
+- Swagger: http://localhost:8082/swagger-ui.html, http://localhost:8083/swagger-ui.html, http://localhost:8084/swagger-ui.html, http://localhost:8086/swagger-ui.html (sign up / sign in)
 - RabbitMQ: http://localhost:15672 (guest / guest)
 - Keycloak admin console: http://localhost:8180 (admin / admin)
 
-Users in the realm: **user1 / user1234** (role USER → `ticketly_user`) and **admin / admin1234** (role ADMIN → `ticketly_admin`).
+Users in the realm: **user1 / user1234**, **sara / sara1234**, **youssef / youssef1234** (role USER → `ticketly_user`) and **admin / admin1234** (role ADMIN → `ticketly_admin`). The databases start with demo data: 7 concerts, 8 confirmed bookings and their payments.
 
 ## Demo (through the gateway)
 
-1. Get a JWT from Keycloak:
+1. Create an account and get a JWT (both public, no token needed). Sign up gives the new user the role USER:
+
+```bash
+curl -X POST -H "Content-Type: application/json" -d '{"username":"lina","email":"lina@ticketly.local","firstName":"Lina","lastName":"Haddad","password":"lina12345"}' http://localhost:8888/ticketly-auth-service/api/auth/register
+TOKEN=$(curl -s -X POST -H "Content-Type: application/json" -d '{"username":"lina","password":"lina12345"}' http://localhost:8888/ticketly-auth-service/api/auth/login | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+```
+
+   Or ask Keycloak directly, as the auth-service does:
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8180/realms/ticketly-realm/protocol/openid-connect/token -d grant_type=password -d client_id=ticketly-client -d username=user1 -d password=user1234 | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
@@ -101,11 +95,12 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8888/ticketly-booking-se
 | Topic | Files |
 |---|---|
 | **JWT / Keycloak** | `*/security/KeycloakJwtTokenConverter.java` (client roles → `ROLE_ticketly_user`), `*/security/GlobalSecurityConfiguration.java` (STATELESS, resource server), `*/security/TokenConverterProperties.java`, `keycloak/ticketly-realm.json`, `@PreAuthorize` in the controllers, `GET /profile` shows the token's identity and roles |
+| **Sign up / sign in** | `ticketly-auth-service/.../service/ServiceAuth.java` (login: Keycloak token endpoint; sign up: Keycloak admin API creates the user and maps the role USER), `controller/AuthController.java` (400 / 401 / 409 / 503) |
 | **Swagger** | `*/configuration/OpenApiConfig.java` (Bearer Authorize button), `@ApiResponses` on every action |
 | **Flyway** | `*/src/main/resources/db/migration/V1__...sql`, `V2__insert_concerts.sql` (data), `ticketly-payment-service` `V2__add_username_to_payment.sql` (a column added to a table that already has rows, with a `DEFAULT`), `ddl-auto=validate` in the shared config, table `flyway_schema_history` in each database |
 | **Synchronous call** | `ticketly-booking-service/.../client/ConcertClient.java` (OpenFeign), `configuration/FeignAuthInterceptor.java` (forwards the JWT), `ticketly-concert-service` `PUT /api/concerts/{id}/reserve` with one atomic `UPDATE` in `ConcertRepository` (two bookings at once can't take the same last seats). If saving the booking or publishing the event fails, `ServiceBooking.addBooking` deletes the booking and calls `PUT /api/concerts/{id}/release` to give the seats back |
 | **Asynchronous call** | `*/configuration/RabbitConfig.java` (both services declare `booking.created.queue`, so no message is lost before ticketly-payment-service first starts), retry settings in `ticketly-config-service/.../config/application.properties` (3 tries, then the message is dropped), `*/event/*Event.java`, `ticketly-booking-service/.../service/ServiceBooking.java` (publish), `ticketly-payment-service/.../listener/BookingCreatedListener.java`, `ticketly-booking-service/.../listener/PaymentCompletedListener.java` |
-| **DTO pattern** | `ticketly-booking-service/.../dto/BookingDTO.java`, `dto/BookingRequest.java`, `mapper/BookingMapper.java` |
+| **DTO pattern** | `ticketly-booking-service/.../dto/BookingDTO.java`, `dto/BookingRequest.java`, `mapper/BookingMapper.java`; `ticketly-concert-service/.../dto/ConcertRequest.java` (create a concert without `id` or `availableSeats`); `ticketly-auth-service/.../dto/` (JSON answers, including `ErrorResponse`) |
 | **Gateway / Discovery / Config** | `ticketly-gateway-service/.../application.properties` (dynamic routes, and a route that blocks `/reserve` from outside), `ticketly-discovery-service` (`@EnableEurekaServer`), `ticketly-config-service` (`@EnableConfigServer`, `config/*.properties`) |
 
 ## Reset

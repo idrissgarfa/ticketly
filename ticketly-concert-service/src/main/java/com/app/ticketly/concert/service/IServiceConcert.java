@@ -1,5 +1,6 @@
 package com.app.ticketly.concert.service;
 
+import com.app.ticketly.concert.dto.ConcertRequest;
 import com.app.ticketly.concert.entities.Concert;
 
 import java.util.List;
@@ -10,7 +11,7 @@ public interface IServiceConcert {
 
     Concert getConcertById(Long id);
 
-    Concert addConcert(Concert concert);
+    Concert addConcert(ConcertRequest request);
 
     List<Concert> getConcertsByArtist(String artist);
 

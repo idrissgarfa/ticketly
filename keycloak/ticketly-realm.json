@@ -55,6 +55,26 @@
       "email": "admin@ticketly.local",
       "credentials": [{ "type": "password", "value": "admin1234", "temporary": false }],
       "realmRoles": ["ADMIN"]
+    },
+    {
+      "username": "sara",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sara",
+      "lastName": "Ben Ali",
+      "email": "sara@ticketly.local",
+      "credentials": [{ "type": "password", "value": "sara1234", "temporary": false }],
+      "realmRoles": ["USER"]
+    },
+    {
+      "username": "youssef",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Youssef",
+      "lastName": "Trabelsi",
+      "email": "youssef@ticketly.local",
+      "credentials": [{ "type": "password", "value": "youssef1234", "temporary": false }],
+      "realmRoles": ["USER"]
     }
   ]
 }
