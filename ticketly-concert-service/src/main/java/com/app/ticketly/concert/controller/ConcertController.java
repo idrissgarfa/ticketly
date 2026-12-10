@@ -4,6 +4,7 @@ import com.app.ticketly.concert.dto.ConcertRequest;
 import com.app.ticketly.concert.dto.ErrorResponse;
 import com.app.ticketly.concert.entities.Concert;
 import com.app.ticketly.concert.service.IServiceConcert;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -79,6 +80,7 @@ public class ConcertController {
     }
 
     // Endpoint called by ticketly-booking-service through OpenFeign (synchronous communication)
+    @Hidden // internal: called by booking-service only, not shown in Swagger
     @PutMapping("/{id}/reserve")
     @PreAuthorize("hasAnyRole('ticketly_user','ticketly_admin')")
     @ApiResponses(value = {
@@ -107,6 +109,7 @@ public class ConcertController {
     }
 
     // Called by ticketly-booking-service when a booking fails after its seats were reserved
+    @Hidden // internal: called by booking-service only, not shown in Swagger
     @PutMapping("/{id}/release")
     @PreAuthorize("hasAnyRole('ticketly_user','ticketly_admin')")
     @ApiResponses(value = {
