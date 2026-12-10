@@ -1,0 +1,60 @@
+{
+  "realm": "ticketly-realm",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 3600,
+  "clients": [
+    {
+      "clientId": "ticketly-client",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "rootUrl": "http://localhost:8888",
+      "redirectUris": ["*"],
+      "webOrigins": ["*"]
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "USER",
+        "composite": true,
+        "composites": { "client": { "ticketly-client": ["ticketly_user"] } }
+      },
+      {
+        "name": "ADMIN",
+        "composite": true,
+        "composites": { "client": { "ticketly-client": ["ticketly_admin"] } }
+      }
+    ],
+    "client": {
+      "ticketly-client": [
+        { "name": "ticketly_user" },
+        { "name": "ticketly_admin" }
+      ]
+    }
+  },
+  "users": [
+    {
+      "username": "user1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "User",
+      "lastName": "One",
+      "email": "user1@ticketly.local",
+      "credentials": [{ "type": "password", "value": "user1234", "temporary": false }],
+      "realmRoles": ["USER"]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Concert",
+      "email": "admin@ticketly.local",
+      "credentials": [{ "type": "password", "value": "admin1234", "temporary": false }],
+      "realmRoles": ["ADMIN"]
+    }
+  ]
+}

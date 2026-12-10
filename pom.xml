@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Groups the 6 modules so IntelliJ imports them all when you open this folder.
+     Each module stays a standalone Spring Boot project with its own pom.xml. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.app.ticketly</groupId>
+    <artifactId>ticketly</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>ticketly-discovery-service</module>
+        <module>ticketly-config-service</module>
+        <module>ticketly-gateway-service</module>
+        <module>ticketly-concert-service</module>
+        <module>ticketly-booking-service</module>
+        <module>ticketly-payment-service</module>
+    </modules>
+</project>
