@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
-import java.util.Locale;
 import java.util.Map;
 
 // Public endpoints: no token needed to create an account or to log in
@@ -53,12 +52,7 @@ public class AuthController {
             return error(HttpStatus.BAD_REQUEST, "password must have at least 8 characters");
         }
         try {
-            serviceAuth.register(request);
-            // Keycloak stores username and email in lower case
-            RegisterResponse account = new RegisterResponse(request.getUsername().toLowerCase(Locale.ROOT),
-                    request.getEmail().toLowerCase(Locale.ROOT),
-                    request.getFirstName(), request.getLastName(), "USER", "Account created, you can now log in");
-            return ResponseEntity.status(HttpStatus.CREATED).body(account);
+            return ResponseEntity.status(HttpStatus.CREATED).body(serviceAuth.register(request));
         } catch (HttpClientErrorException.Conflict e) {
             return error(HttpStatus.CONFLICT, "Username or email already taken");
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {

@@ -3,6 +3,7 @@ package com.app.ticketly.auth.service;
 import com.app.ticketly.auth.configuration.KeycloakProperties;
 import com.app.ticketly.auth.dto.LoginRequest;
 import com.app.ticketly.auth.dto.RegisterRequest;
+import com.app.ticketly.auth.dto.RegisterResponse;
 import com.app.ticketly.auth.dto.TokenResponse;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -14,6 +15,7 @@ import org.springframework.web.client.RestClient;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 // Ticketly stores no users: everything here is an HTTP call to Keycloak.
@@ -46,7 +48,7 @@ public class ServiceAuth implements IServiceAuth {
     }
 
     @Override
-    public void register(RegisterRequest request) {
+    public RegisterResponse register(RegisterRequest request) {
         String adminToken = adminToken();
         String usersUrl = keycloak.getServerUrl() + "/admin/realms/" + keycloak.getRealm() + "/users";
 
@@ -93,6 +95,11 @@ public class ServiceAuth implements IServiceAuth {
             }
             throw e;
         }
+
+        // the account as Keycloak stored it (username and email in lower case), never the password
+        return new RegisterResponse(request.getUsername().toLowerCase(Locale.ROOT),
+                request.getEmail().toLowerCase(Locale.ROOT), request.getFirstName(), request.getLastName(),
+                "USER", "Account created, you can now log in");
     }
 
     // Token of the Keycloak administrator (master realm), needed to call the admin API
